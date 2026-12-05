@@ -1,0 +1,160 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{float}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\linespread{1.0}
+\newcommand{\opt}{\text{opt}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\lVert #1 \rVert_2}
+
+\title{Learning Rates and Gradient Descent:\\Convergence and Instability in Least-Squares Regression}
+\author{Tyler Hall \\
+\small University of Tennessee, Knoxville \\
+\small \texttt{thall49@vols.utk.edu} \\
+\small CSDS 513: Mathematical Methods of Machine Learning}
+\date{December 3, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+    Gradient descent is one of the most widely used optimization algorithms. 
+    However, its convergence is heavily dependent on the chosen learning rate. A learning rate that is too small can cause slow convergence, while a learning rate that is too large can cause the method to overshoot the minimum or diverge entirely. In this paper, we fit a simple least-squares model with three different constant learning rates and compare their convergence behavior. The rates were selected using the spectrum of the Hessian, including a theoretically optimal rate, a smaller rate, and a larger rate. We generate a random matrix with 1000 rows and 50 columns and compare the gradient norms and objective values produced by the three learning rates. The theoretically optimal rate converges fastest in our experiment, while the rate $1/\lambda_n$ achieves similar convergence using only the largest eigenvalue. This suggests that a learning rate that is inexpensive to estimate can provide a useful alternative to the theoretically optimal rate.
+\end{abstract}
+
+\section{Introduction}
+    Gradient descent is a fundamental algorithm in machine learning. Many machine learning problems involve minimizing a cost or objective function, and gradient descent is able to do this with low cost per iteration. One problem that gradient descent is often applied to is linear regression, where a least-squares objective is minimized. Since this objective function is quadratic, with a good learning rate gradient descent is guaranteed to converge. Gradient descent starts from an initial iterate and repeatedly updates the parameters in the direction of the negative gradient. Thus, if two consecutive iterates are ever equal, then the gradient is 0.
+
+    Least squares is a core problem in machine learning. It seeks to solve the problem
+    \begin{equation}
+        \label{linlsq}
+        \min_{x \in \R^{50}} g(x) = \frac{1}{2N} \lVert Ax - y \rVert^2_2,
+    \end{equation}
+    where $N$ is the number of samples.
+
+    Multiplying an objective function by a positive constant does not change its minimizer. Thus, solving least-squares is equivalent to solving
+    \begin{equation}
+        \label{objective}
+        \min_{x \in \R^{50}} f(x) = \frac{1}{2} \lVert Ax - y \rVert_2^2.
+    \end{equation}
+    We keep the $\frac{1}{2}$ to simplify the gradient.
+
+    This problem applies to many algorithms, particularly linear regression. To analyze convergence, we look at the Hessian of $f$. Literature suggests that the eigenvalues of the Hessian can be used to find optimal learning rate and test whether a given rate will lead to convergence.
+
+    The Hessian of this objective is $\nabla^2 f(x) = A^T A$. If $A$ has full column rank, then this matrix is symmetric positive definite, which implies that its eigenvalues are all real and positive. Using these eigenvalues, we can obtain results about the convergence of the method based on the learning rate and find the optimal rate.
+
+    As all the eigenvalues of $A^T A$ are positive, we can order them $\lambda_1 \leq \cdots \leq \lambda_n$. Let $\alpha$ be the learning rate. From \cite{bound}, a necessary condition for convergence is
+    \begin{equation}
+        0 < \alpha < \frac{2}{\lambda_n}.
+    \end{equation}
+
+    To see what happens as we near the boundary, we set
+    \begin{equation}
+        \alpha_{1.9} = \frac{1.9}{\lambda_n}.
+    \end{equation}
+
+    From \cite{optimal}, we find that the optimal learning rate is
+    \begin{equation*}
+        \alpha_{\opt} = \frac{2}{\lambda_1 + \lambda_n}.
+    \end{equation*}
+
+    We also choose
+    \begin{equation}
+        \alpha_{1} = \frac{1}{\lambda_n}
+    \end{equation}
+    as a baseline learning rate. This lies within the interval and only requires solving for the largest eigenvalue. Solving only for the largest eigenvalue can be done using methods such as power iteration, while estimating the smallest eigenvalue or computing the full spectrum generally requires additional work \cite{cna}.
+
+    This paper compares the convergence rates of the three learning rates defined above on a dataset generated from randomly sampling a standard normal distribution. It will compare the gradient of each iterate and the objective. Using these values and the cost to obtain the learning rate, we determine which rate was the most efficient.
+
+\section{Methodology}
+
+    First, we use the polynomial basis function $\phi(a_i) = a_i$. We generate a random matrix \(A \in \mathbb{R}^{1000 \times 50}\) and vector \(y \in \mathbb{R}^{1000}\) both with independent standard normal entries, using a fixed seed. Thus, $\Phi = A$. As $A$ is randomly generated, we assume it has full column rank.
+
+    Using the unscaled objective $f$ defined above, we find that its gradient is
+    \begin{equation}
+        \label{gradient}
+        \nabla f(x) = A^T (Ax - y).
+    \end{equation}
+
+    Then, we compute the eigenvalues of \(A^T A\), which we denote by \(\lambda_1 \leq \cdots \leq \lambda_{50}\). Using these eigenvalues, we define the three learning rates to test. Using \eqref{gradient}, we obtain the iteration scheme
+    \begin{equation}
+    x_{k +1 }=x_k - \alpha A^T (Ax_k - y).
+    \end{equation}
+    All three runs start from $x_0 = \mathbf{1}$.
+
+    To account for floating point error, we define convergence as
+    \begin{equation}
+        \lVert \nabla f(x_k) \rVert_2 < 10^{-6}.
+    \end{equation}
+
+    Next, we run the experiment on all three learning rates. For each iterate we record $\norm{\nabla f(x_k)}$ and $f(x_k)$.   
+
+\section{Experimental Results}
+We use NumPy\footnote{\url{https://numpy.org}} for computation and Matplotlib\footnote{\url{https://matplotlib.org}} for figures.
+
+Using the \texttt{numpy.random.default\_rng} with seed 513 and \texttt{numpy.random.standard\_normal}, we generate $A \in \R^{1000 \times 50}$. We then numerically ensure that $A$ has full column rank. Next, using \texttt{numpy} we solve for the spectrum of $A^T A$. Using this spectrum, we set our three learning rates.
+
+Using these learning rates we run gradient descent 3 times. For each iterate we store the norm of the gradient and the objective. The results of the experiment can be seen in Figures~\ref{grad} and~\ref{obj}. The number of iterations each rate took is found in Table \ref{its}.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{c | c}
+        Rate & Iterations \\ \hline
+        $\alpha_{1.9}$ & 211 \\
+        $\alpha_1$ & 38 \\
+        $\alpha_{\opt}$ & 25 \\ 
+    \end{tabular}
+    \caption{Iterations for each learning rate}
+    \label{its}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{figures/grad.png}
+    \caption{$\norm{\nabla f(x_k)}$ for $\alpha_1$, $\alpha_{\opt}$, and $\alpha_{1.9}$.}
+    \label{grad}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/obj.png}
+    \caption{$f(x_k)$ for $\alpha_1$, $\alpha_{\opt}$, and $\alpha_{1.9}$.}
+    \label{obj}
+\end{figure}
+
+The figures show that $\alpha_{1.9}$ converged much more slowly than the other two rates. This suggests that as we get closer to the endpoints of the interval $(0, \frac{2}{\lambda_n})$, convergence starts to slow. We also see that $\alpha_{\opt}$ had the fastest convergence as expected. However, the convergence of $\alpha_1$ was much closer to that of $\alpha_{\opt}$ than it was to $\alpha_{1.9}$. 
+
+These results were only obtained on one matrix. It could be that the random seed 513 lends itself to these learning rates. To further see the effects of the learning rate, the experiment could be done using multiple different matrices.
+
+\section{Conclusion}
+
+From the results we can see that the learning rate $\alpha_{\opt}$ is the fastest of the three rates in this experiment. However, it is also the most expensive to compute. $\alpha_1$ had a similar convergence rate and only requires the largest eigenvalue. From \cite{cna}, we get that finding the largest eigenvalue is generally much easier than finding the whole spectrum. Thus, for general cases it may be more computationally efficient to use $\alpha_1$ than $\alpha_{\opt}$.
+
+From this we can see that the theoretical optimal learning rate is not always the most computationally efficient. Finding a good, cheap approximation to this optimal rate can allow similar convergence for less compute.
+
+Future work could explore an alternative to $\alpha_1$ that is still cheap to compute but is closer to $\alpha_{\opt}$. Also, these learning rates could be tested on different matrices to see if they converge similarly on all matrices.
+
+\newpage
+\section*{Code Availability}
+\url{https://github.com/thall49/513-Final}
+
+Commit ID: de744940012559cda4cad525868a200996d73468
+
+\section*{AI Assistance}
+AI was used for initial brainstorming, code generation, and writing improvement. It was used to revise the final report and generate code for creating the figures. All mathematical reasoning and results were reviewed by the author.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
